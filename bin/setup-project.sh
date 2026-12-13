@@ -2,25 +2,29 @@
 # Sets up one app for holocron, as harnesses/<name>.json says:
 #   1. copies the setup template into the app, if it has none;
 #   2. wires holocron's hooks into the app's settings file (never the user's);
-#   3. installs each listed skill the app lacks, at its pinned commit.
+#   3. installs each listed skill at the latest commit of its ref (default:
+#      the repo's default branch), and updates the ones it installed before.
+#      A skill folder it didn't install is left alone, unless --replace.
 # The skill list is skills.json, or only the names in the app's config file
 # (.claude/coder.json, {"skills": [...]}) when it exists.
 #
-#   bin/setup-project.sh <app path> [--harness <name|path>]   default: claude
+#   bin/setup-project.sh <app path> [--harness <name|path>] [--replace]
 set -eu
 
 REPO=$(cd "$(dirname "$0")/.." && pwd -P)
 HARNESS=claude
 APP=""
+REPLACE=0
 SKILLS_JSON=${HOLOCRON_SKILLS_JSON:-$REPO/skills.json}
 
 usage() {
-  sed -n '2,9s/^# \{0,1\}//p' "$0"
+  sed -n '2,11s/^# \{0,1\}//p' "$0"
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --harness) HARNESS=${2:?--harness needs a name}; shift 2 ;;
+    --replace) REPLACE=1; shift ;;
     -h | --help) usage; exit 0 ;;
     -*) echo "setup-project.sh: unknown option $1" >&2; usage >&2; exit 2 ;;
     *) APP=$1; shift ;;
@@ -94,23 +98,37 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# Prints the folder holding <repo> at <commit>, or fails.
+# Prints the folder holding a blobless clone of <repo>, or fails.
 fetch() {
   case "$1" in
     *://* | /*) url=$1 ;;
     *) url="https://github.com/$1.git" ;;
   esac
-  dir="$work/$(printf '%s@%s' "$url" "$2" | shasum | cut -c1-12)"
+  dir="$work/$(printf '%s' "$url" | shasum | cut -c1-12)"
   if [ ! -d "$dir" ]; then
     git clone --quiet --no-checkout --filter=blob:none "$url" "$dir" >>"$work/log" 2>&1 || return 1
   fi
   echo "$dir"
 }
 
+# Prints the commit <ref> names in clone <dir>: a branch, tag or commit.
+resolve() {
+  git -C "$1" rev-parse --verify --quiet "origin/$2^{commit}" ||
+    git -C "$1" rev-parse --verify --quiet "$2^{commit}"
+}
+
+# A skill holocron installed carries this file: its source and commit.
+MARK=.holocron.json
+
 for name in $names; do
+  have=""
   if [ -e "$skills_dir/$name" ]; then
-    echo "skill        have $name"
-    continue
+    if [ -f "$skills_dir/$name/$MARK" ]; then
+      have=$(jq -r .commit "$skills_dir/$name/$MARK")
+    elif [ "$REPLACE" = 0 ]; then
+      echo "skill        have $name (not installed by holocron; --replace to update it)"
+      continue
+    fi
   fi
   entry=$(jq -c --arg n "$name" '.skills[] | select(.name == $n)' "$SKILLS_JSON")
   if [ -z "$entry" ]; then
@@ -119,15 +137,28 @@ for name in $names; do
   fi
   repo=$(echo "$entry" | jq -r .repo)
   path=$(echo "$entry" | jq -r .path)
-  commit=$(echo "$entry" | jq -r .commit)
+  ref=$(echo "$entry" | jq -r '.ref // .commit // "HEAD"')
+  if ! { dir=$(fetch "$repo") && commit=$(resolve "$dir" "$ref"); }; then
+    echo "skill        skipped $name (could not fetch $repo@$ref)"
+    continue
+  fi
   short=$(echo "$commit" | cut -c1-7)
-  if dir=$(fetch "$repo" "$commit") &&
-    git -C "$dir" checkout --quiet "$commit" -- "$path" >>"$work/log" 2>&1 &&
+  if [ "$have" = "$commit" ]; then
+    echo "skill        current $name ($repo@$short)"
+    continue
+  fi
+  if git -C "$dir" checkout --quiet "$commit" -- "$path" >>"$work/log" 2>&1 &&
     [ -d "$dir/$path" ]; then
     mkdir -p "$skills_dir"
-    cp -R "$dir/$path" "$skills_dir/$name"
-    echo "skill        installed $name ($repo@$short)"
+    rm -rf "$skills_dir/.$name.new"
+    cp -R "$dir/$path" "$skills_dir/.$name.new"
+    jq -n --arg repo "$repo" --arg path "$path" --arg ref "$ref" --arg commit "$commit" \
+      '{repo: $repo, path: $path, ref: $ref, commit: $commit}' >"$skills_dir/.$name.new/$MARK"
+    if [ -e "$skills_dir/$name" ]; then verb=updated; else verb=installed; fi
+    rm -rf "$skills_dir/$name"
+    mv "$skills_dir/.$name.new" "$skills_dir/$name"
+    echo "skill        $verb $name ($repo@$short)"
   else
-    echo "skill        skipped $name (could not fetch $repo@$short)"
+    echo "skill        skipped $name (no $path in $repo@$short)"
   fi
 done

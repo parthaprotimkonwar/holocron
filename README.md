@@ -14,7 +14,7 @@ here is one commit, live in the next chat of every app.
 | `templates/`               | The layout standard and the project setup file template            |
 | `harnesses/<name>.json`    | Where each kind of file goes for one harness, and its hooks        |
 | `hooks/`                   | Generic hook scripts, wired per app by the harness file (none yet) |
-| `skills.json`              | Marketplace skills an app can install, pinned to a commit          |
+| `skills.json`              | Marketplace skills an app installs, at the latest commit of a ref  |
 | `bin/`                     | `link.sh` (this machine) and `setup-project.sh` (one app)          |
 | `tests/*.sh`               | Plain `sh` tests for the scripts, against a temporary `HOME`       |
 
@@ -54,8 +54,11 @@ reads the change; another machine gets it with `git pull`.
 - Agent: add `agents/<name>.md`, then rerun `bin/link.sh`.
 - Generic skill: add `skills/<name>/SKILL.md` (and its `references/`), then
   rerun `bin/link.sh`. App-only values go in the app's area file, not here.
-- Marketplace skill: add it to `skills.json` with a pinned commit; each app gets
-  it on its next `bin/setup-project.sh`.
+- Marketplace skill: add it to `skills.json` with a `ref` (branch, tag or
+  commit; default the repo's default branch). Each app gets it, and later the
+  newest commit of that ref, on its next `bin/setup-project.sh`. Only skills
+  holocron installed are updated (they carry `.holocron.json`); `--replace`
+  also takes over a same-named folder the app copied in itself.
 
 Same names: a linked (personal) skill beats an app's project skill of the same
 name, so an app can't override a holocron skill by copying it; put the app's
