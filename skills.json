@@ -1,0 +1,11 @@
+{
+  "skills": [
+    { "name": "code-reviewer", "repo": "alirezarezvani/claude-skills", "path": "engineering-team/skills/code-reviewer", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "senior-backend", "repo": "alirezarezvani/claude-skills", "path": "engineering-team/skills/senior-backend", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "senior-frontend", "repo": "alirezarezvani/claude-skills", "path": "engineering-team/skills/senior-frontend", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "senior-fullstack", "repo": "alirezarezvani/claude-skills", "path": "engineering-team/skills/senior-fullstack", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "ui-design-system", "repo": "alirezarezvani/claude-skills", "path": "product-team/skills/ui-design-system", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "ux-researcher-designer", "repo": "alirezarezvani/claude-skills", "path": "product-team/skills/ux-researcher-designer", "commit": "fcd4fa1b203a9a0dc44d2482af21adfb53b7a727" },
+    { "name": "frontend-design", "repo": "anthropics/skills", "path": "skills/frontend-design", "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44" }
+  ]
+}

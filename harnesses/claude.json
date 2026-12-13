@@ -1,0 +1,20 @@
+{
+  "name": "claude",
+  "user": {
+    "root": ".claude",
+    "mode": "link",
+    "items": [
+      { "kind": "agent", "src": "agents", "glob": "*.md", "dest": "agents" },
+      { "kind": "gate-files", "src": "agents/coding-agent", "dest": "coding-agent" },
+      { "kind": "skill", "src": "skills", "glob": "*", "dest": "skills" }
+    ],
+    "settings": { "file": "settings.json", "read": ["agents", "coding-agent", "skills"] }
+  },
+  "project": {
+    "setup": { "src": "templates/project-setup.md", "dest": ".claude/rules/project-setup.md" },
+    "skills": ".claude/skills",
+    "config": ".claude/coder.json",
+    "settings": ".claude/settings.json",
+    "hooks": {}
+  }
+}
